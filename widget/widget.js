@@ -11,10 +11,22 @@
 
   var LS = window.LS || {};
 
+  // Áreas que NUNCA devem receber o bloco (busca, listagens, quick view, modais, carrinho lateral)
+  var BLOCKED = '.js-item-product, .item-product, .js-quickshop-modal, .js-quickshop-container, ' +
+    '.modal, [class*="modal"], [class*="quickshop"], [class*="search"], [class*="cart"], [class*="drawer"], [class*="suggest"]';
+  function isProductPage() {
+    if (/^\/(search|busca|categorias?|collections?|produtos?\/?$)/.test(location.pathname) || /[?&]q=/.test(location.search)) return false;
+    if (LS.template && LS.template !== 'product') return false;
+    if (document.body && /template-(category|search|home|cart|checkout)/.test(document.body.className)) return false;
+    if (LS.product && LS.product.id) return true;
+    return /\/(produtos|products)\/[^\/]+/.test(location.pathname);
+  }
   function getProductId() {
     if (LS.product && LS.product.id) return LS.product.id;
-    var input = document.querySelector('#product_form input[name="add_to_cart"], .js-product-form input[name="add_to_cart"]');
-    return input ? input.value : null;
+    // fallback: só o formulário principal da página de produto (nunca cards de listagem)
+    var inputs = document.querySelectorAll('#product_form input[name="add_to_cart"], form.js-product-form input[name="add_to_cart"]');
+    for (var i = 0; i < inputs.length; i++) if (!inputs[i].closest(BLOCKED)) return inputs[i].value;
+    return null;
   }
   function getStoreId() { return LS.store && LS.store.id; }
 
@@ -72,7 +84,9 @@
       '.cdc .cdc-btn[disabled]{opacity:.6;cursor:wait}' +
       '.cdc-msg{margin-top:8px;font-size:.9em;min-height:1em}' +
       '.cdc-msg.cdc-err{color:#d92d20}' +
-      '.cdc-soldout{font-size:.85em;color:#d92d20}';
+      '.cdc-soldout{font-size:.85em;color:#d92d20}' +
+      '.cdc-hint{margin:2px 0 0;font-size:.85em;opacity:.75}' +
+      '.cdc-hint.cdc-ok{opacity:1;font-weight:600;color:' + s.primary_color + '}';
     var tag = document.createElement('style');
     tag.textContent = css;
     document.head.appendChild(tag);
@@ -105,8 +119,9 @@
     box.setAttribute('data-cdc-set', set.id);
     var useButtons = settings.variant_style !== 'select';
     var disc = Number(set.discount_percent) || 0;
+    var minItems = Math.max(2, Number(settings.min_items || set.min_items) || 2);
     var html = '<h3>' + esc(set.title) + '</h3>' +
-      (disc ? '<span class="cdc-promo">−' + disc + '% levando o conjunto</span>' : '');
+      (disc ? '<span class="cdc-promo">−' + disc + '% levando ' + minItems + ' ou mais peças</span>' : '');
     set.products.forEach(function (p, i) {
       var available = p.variants.some(function (v) { return v.available; });
       var only = p.variants.length === 1 ? p.variants[0] : null;
@@ -137,7 +152,7 @@
         choices + '</div></div>';
       p._only = only;
     });
-    html += '<div class="cdc-total"><span>Total do conjunto</span><span><strong></strong></span></div>' +
+    html += '<div class="cdc-hint"></div><div class="cdc-total"><span>Total do conjunto</span><span><strong></strong></span></div>' +
       '<button type="button" class="cdc-btn">' + esc(settings.button_text) + '</button>' +
       '<div class="cdc-msg" role="status" aria-live="polite"></div>';
     box.innerHTML = html;
@@ -166,19 +181,37 @@
       var list = (av.length ? av : p.variants);
       return list.reduce(function (m, v) { return v.price < m.price ? v : m; }, list[0]);
     }
+    function checkedCount() {
+      var n = 0;
+      Array.prototype.forEach.call(items, function (el) { if (el.querySelector('input').checked) n++; });
+      return n;
+    }
+    function discountActive() { return disc > 0 && checkedCount() >= minItems; }
     function update() {
-      var total = 0;
+      var total = 0, active = discountActive();
       set.products.forEach(function (p, i) {
         var el = items[i];
         var v = chosenVariant(p, el) || cheapest(p);
-        el.querySelector('.cdc-price').innerHTML =
-          (v.compare_at_price ? '<s>' + money(v.compare_at_price) + '</s>' : '') + money(v.price);
-        if (el.querySelector('input').checked) total += v.price;
+        var on = el.querySelector('input').checked;
+        var priceEl = el.querySelector('.cdc-price');
+        if (active && on) {
+          priceEl.innerHTML = '<s>' + money(v.price) + '</s>' + money(v.price * (1 - disc / 100));
+        } else {
+          priceEl.innerHTML = (v.compare_at_price ? '<s>' + money(v.compare_at_price) + '</s>' : '') + money(v.price);
+        }
+        el.classList.toggle('cdc-unchecked', !on);
+        if (on) total += v.price;
       });
       var out = box.querySelector('.cdc-total strong');
-      if (disc && total) {
-        out.innerHTML = '<s>' + money(total) + '</s>' + money(total * (1 - disc / 100));
-      } else out.textContent = money(total);
+      if (active && total) out.innerHTML = '<s>' + money(total) + '</s>' + money(total * (1 - disc / 100));
+      else out.textContent = money(total);
+      var hint = box.querySelector('.cdc-hint');
+      if (disc) {
+        hint.className = 'cdc-hint' + (active ? ' cdc-ok' : '');
+        hint.textContent = active
+          ? 'Desconto de ' + disc + '% aplicado no conjunto!'
+          : 'Selecione ' + minItems + ' ou mais peças para ganhar ' + disc + '% de desconto.';
+      } else hint.textContent = '';
     }
 
     // Pré-seleção: a peça desta página usa o tamanho já escolhido no tema;
@@ -243,6 +276,7 @@
       var original = btn.textContent;
       btn.textContent = 'Adicionando…';
       var ok = 0, failed = [], cartUrl = null, value = 0;
+      var useCoupon = disc > 0 && set.coupon_code && picks.length >= minItems;
       picks.reduce(function (chain, pick) {
         return chain.then(function () {
           return addToCart(pick.product, pick.variant).then(function (url) { ok++; value += pick.variant.price; cartUrl = cartUrl || url; })
@@ -257,11 +291,11 @@
           msg.textContent = (ok ? ok + ' peça(s) adicionada(s). ' : '') + 'Não foi possível adicionar: ' + failed.join(', ') + '.';
           if (!ok) return;
         }
-        msg.textContent = msg.textContent || (disc ? 'Conjunto adicionado! Aplicando seu desconto…' : 'Conjunto adicionado ao carrinho!');
+        msg.textContent = msg.textContent || (useCoupon ? 'Conjunto adicionado! Aplicando seu desconto…' : 'Conjunto adicionado ao carrinho!');
         setTimeout(function () {
           var dest = settings.after_add === 'reload' ? location.pathname + location.search : (cartUrl || '/comprar/');
           // O link /discount/CUPOM aplica o cupom do conjunto automaticamente e segue para o destino
-          if (disc && set.coupon_code) location.href = '/discount/' + encodeURIComponent(set.coupon_code) + '?redirect_to=' + encodeURIComponent(dest);
+          if (useCoupon && ok >= minItems) location.href = '/discount/' + encodeURIComponent(set.coupon_code) + '?redirect_to=' + encodeURIComponent(dest);
           else if (settings.after_add === 'reload') location.reload();
           else location.href = dest;
         }, failed.length ? 2500 : 400);
@@ -335,7 +369,7 @@
       .concat([].slice.call(document.querySelectorAll('form input[name="add_to_cart"][value="' + pid + '"]')).map(function (i) { return i.form; }));
     for (var i = 0; i < candidates.length; i++) {
       var f = candidates[i];
-      if (f && f.offsetParent !== null && !f.closest('.modal, [class*="modal"], [class*="cart"]')) return f;
+      if (f && f.offsetParent !== null && !f.closest(BLOCKED)) return f;
     }
     return null;
   }
@@ -346,12 +380,14 @@
   }
 
   function init() {
+    if (!isProductPage()) return;
     var productId = getProductId();
     var storeId = getStoreId();
     if (!productId || !storeId) return;
     var form = productForm();
     var mp = mountPoint(form);
-    if (!mp) return;
+    if (!mp || (mp.el.closest && mp.el.closest(BLOCKED) && mp.el.id !== 'compre-o-conjunto')) return;
+    if (document.querySelector('.cdc[data-cdc-set]')) return;
 
     fetch(API_BASE + '/api/public/sets?store=' + encodeURIComponent(storeId) + '&product=' + encodeURIComponent(productId))
       .then(function (r) { return r.json(); })
