@@ -3,7 +3,9 @@ const { DatabaseSync } = require('node:sqlite');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const dbFile = process.env.DATABASE_FILE || path.join(__dirname, '..', 'data', 'app.db');
+// No Railway, se houver volume e nenhum caminho definido, o banco vai para o volume.
+const dbFile = process.env.DATABASE_FILE ||
+  (process.env.RAILWAY_VOLUME_MOUNT_PATH ? path.join(process.env.RAILWAY_VOLUME_MOUNT_PATH, 'app.db') : path.join(__dirname, '..', 'data', 'app.db'));
 if (dbFile !== ':memory:') fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 
 const db = new DatabaseSync(dbFile);
@@ -53,14 +55,25 @@ addColumn('sets', 'coupon_code', 'TEXT');
 addColumn('sets', 'combine_discounts', 'INTEGER NOT NULL DEFAULT 0');
 
 const DEFAULT_SETTINGS = {
-  button_text: 'Comprar o conjunto',
-  primary_color: '#111111',
-  text_color: '#ffffff',
-  after_add: 'cart',       // 'cart' = vai para o carrinho | 'reload' = continua na página
+  heading_text: 'Compre junto',  // título do bloco na loja
+  button_text: 'Comprar junto',  // texto do botão
+  total_label: 'Total do kit',
+  primary_color: '#111111',      // botão, selos e destaques
+  text_color: '#ffffff',         // texto do botão
+  bg_color: '#ffffff',           // fundo do cartão
+  border_color: '#e5e5e5',       // borda do cartão
+  heading_font: 'theme',         // 'theme' = mesma fonte dos títulos da loja | 'inherit' = fonte do texto
+  button_uppercase: false,
+  image_size: 72,                // 56 | 72 | 88
+  show_savings: true,            // mostra "Você economiza R$ X"
+  min_items: 2,                  // peças marcadas para liberar o desconto
+  after_add: 'cart',             // 'cart' = vai para o carrinho | 'reload' = continua na página
   show_on_mobile: true,
-  variant_style: 'buttons', // 'buttons' = tamanhos em botões | 'select' = lista
-  radius: 8,                // cantos arredondados (px) do bloco, botões e seletores
+  variant_style: 'buttons',      // 'buttons' = tamanhos em botões | 'select' = lista
+  radius: 8,                     // cantos arredondados (px) do bloco, botões e seletores
 };
+const STORAGE = { file: dbFile, persistent: dbFile === ':memory:' ? false :
+  !process.env.RAILWAY_ENVIRONMENT || !!(process.env.RAILWAY_VOLUME_MOUNT_PATH && path.resolve(dbFile).startsWith(path.resolve(process.env.RAILWAY_VOLUME_MOUNT_PATH))) };
 
 function rowToSet(r) {
   return r && { ...r, active: !!r.active, product_ids: JSON.parse(r.product_ids), discount_percent: r.discount_percent || 0, combine_discounts: !!r.combine_discounts };
@@ -71,6 +84,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 module.exports = {
   db,
   DEFAULT_SETTINGS,
+  STORAGE,
 
   // ---------- Lojas ----------
   saveStore(storeId, token, scope) {

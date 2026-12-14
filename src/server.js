@@ -13,7 +13,11 @@ const PORT = process.env.PORT || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 const PUBLIC = path.join(__dirname, '..', 'public');
 
-const publicUrl = req => (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+// Só o domínio conta: se APP_URL vier com caminho (ex.: .../login), ele é ignorado.
+const publicUrl = req => {
+  const raw = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+  try { return new URL(/^https?:\/\//.test(raw) ? raw : 'https://' + raw).origin; } catch { return raw.replace(/\/$/, ''); }
+};
 
 // ---------- Webhooks (precisam do corpo bruto para validar a assinatura) ----------
 app.post('/webhooks/*', express.raw({ type: '*/*' }), (req, res) => {
@@ -166,6 +170,7 @@ admin.get('/me', (req, res) => res.json({
   agency: !!req.auth.agency,
   embedded: !!req.auth.embedded,
   can_coupons: /coupons/.test(req.store.scope || '') || req.store.scope === 'dev',
+  storage_persistent: store.STORAGE.persistent,
   settings: req.store.settings,
 }));
 
@@ -173,18 +178,30 @@ admin.put('/settings', (req, res) => {
   const cur = req.store.settings;
   const b = req.body || {};
   const color = v => (/^#[0-9a-f]{3,8}$/i.test(v || '') ? v : null);
-  const radius = Number(b.radius);
+  const text = (v, d, max) => (v == null ? d : String(v).replace(/[<>]/g, '').trim().slice(0, max) || d);
+  const num = (v, d, min, max) => { const n = Math.round(Number(v)); return Number.isFinite(n) && v !== '' && v != null ? Math.max(min, Math.min(max, n)) : d; };
+  const bool = (v, d) => (typeof v === 'boolean' ? v : d);
   const next = {
-    button_text: String(b.button_text || cur.button_text).slice(0, 60),
+    heading_text: text(b.heading_text, cur.heading_text, 60),
+    button_text: text(b.button_text, cur.button_text, 60),
+    total_label: text(b.total_label, cur.total_label, 40),
     primary_color: color(b.primary_color) || cur.primary_color,
     text_color: color(b.text_color) || cur.text_color,
-    after_add: b.after_add === 'reload' ? 'reload' : 'cart',
-    show_on_mobile: b.show_on_mobile !== false,
-    variant_style: b.variant_style === 'select' ? 'select' : 'buttons',
-    radius: Number.isFinite(radius) ? Math.max(0, Math.min(40, Math.round(radius))) : cur.radius,
+    bg_color: color(b.bg_color) || cur.bg_color,
+    border_color: color(b.border_color) || cur.border_color,
+    heading_font: b.heading_font === 'inherit' ? 'inherit' : (b.heading_font === 'theme' ? 'theme' : cur.heading_font),
+    button_uppercase: bool(b.button_uppercase, cur.button_uppercase),
+    image_size: [56, 72, 88].includes(Number(b.image_size)) ? Number(b.image_size) : cur.image_size,
+    show_savings: bool(b.show_savings, cur.show_savings),
+    min_items: num(b.min_items, cur.min_items, 2, 8),
+    after_add: b.after_add === 'reload' ? 'reload' : (b.after_add === 'cart' ? 'cart' : cur.after_add),
+    show_on_mobile: bool(b.show_on_mobile, cur.show_on_mobile),
+    variant_style: b.variant_style === 'select' ? 'select' : (b.variant_style === 'buttons' ? 'buttons' : cur.variant_style),
+    radius: num(b.radius, cur.radius, 0, 40),
   };
   store.saveSettings(req.store.store_id, next);
-  res.json(next);
+  // devolve o que ficou gravado no banco (confirma que salvou de verdade)
+  res.json(store.getStore(req.store.store_id).settings);
 });
 
 admin.get('/products', async (req, res) => {
@@ -326,8 +343,8 @@ app.get('/api/public/sets', async (req, res) => {
       });
     }
   }
-  const { button_text, primary_color, text_color, after_add, show_on_mobile, variant_style, radius } = st.settings;
-  res.json({ settings: { button_text, primary_color, text_color, after_add, show_on_mobile, variant_style, radius }, sets: out });
+  res.set('Cache-Control', 'public, max-age=30');
+  res.json({ settings: st.settings, sets: out });
 });
 
 // Métricas da vitrine (visualização do bloco e conjunto adicionado ao carrinho)
@@ -362,7 +379,11 @@ app.get('/widget.js', (req, res) => {
   res.type('application/javascript').set('Access-Control-Allow-Origin', '*').send(src);
 });
 
-app.get('/health', (req, res) => res.json({ ok: true }));
+app.get('/health', (req, res) => res.json({ ok: true, storage_persistent: store.STORAGE.persistent }));
+if (!store.STORAGE.persistent) {
+  console.warn('ATENÇÃO: o banco (' + store.STORAGE.file + ') não está num volume do Railway. ' +
+    'Conjuntos e configurações se apagam a cada deploy. Crie um Volume montado em /data.');
+}
 
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Compre o Conjunto rodando na porta ${PORT}`));
