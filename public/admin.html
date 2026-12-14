@@ -70,6 +70,27 @@
   .card-disc select { width:auto; padding:6px 8px; }
   .card-disc .check { margin:0; }
   /* prévia do bloco */
+  .settings-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:16px; align-items:start; }
+  @media (max-width:860px){ .settings-grid { grid-template-columns:1fr; } }
+  .pv-col { position:sticky; top:12px; }
+  h4.sec { margin:22px 0 2px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .colors { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+  .clr { display:flex; align-items:center; gap:10px; font-weight:400; margin:0; }
+  .pvw { font-size:14px; }
+  .pvw-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
+  .pvw-head b { font-size:16px; } .pvw-head small { color:var(--muted); }
+  .pvw-tabs { display:flex; gap:8px; margin:10px 0 6px; }
+  .pvw-tab { position:relative; display:flex; flex-direction:column; padding:8px 10px; border:1px solid; font-weight:600; font-size:13px; }
+  .pvw-tab small { font-weight:400; color:var(--muted); }
+  .pvw-tab i { position:absolute; top:-9px; right:6px; font-style:normal; font-size:11px; padding:0 6px; border-radius:99px; }
+  .pvw-card { padding:14px; border:1px solid; }
+  .pvw-item { display:flex; gap:10px; padding:8px 0; border-bottom:1px solid #eee; }
+  .pvw-img { flex:none; background:#e9e9e6; }
+  .pvw-here { font-size:11px; background:#eee; padding:0 5px; border-radius:4px; }
+  .pvw-price { display:block; margin:2px 0; }
+  .pvw-total { display:flex; justify-content:space-between; margin-top:10px; }
+  .pvw-save { text-align:right; color:#067647; font-size:12px; font-weight:600; min-height:16px; margin-bottom:8px; }
+  .pvw-btn { display:block; padding:12px; text-align:center; font-weight:700; }
   .pv { border:1px solid var(--line); padding:14px; background:#fff; }
   .pv h4 { margin:0 0 10px; font-size:15px; }
   .pv-chips { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 12px; }
@@ -164,51 +185,97 @@
 
   <!-- APARÊNCIA -->
   <section id="tab-settings" hidden>
-    <div class="card">
-      <div class="grid2">
-        <div>
-          <label for="sButton">Texto do botão</label>
-          <input type="text" id="sButton" maxlength="60">
+    <div class="settings-grid">
+      <div class="card">
+        <div class="row" style="margin:0 0 4px">
+          <b>Modelos prontos</b>
+          <div style="display:flex;gap:6px;flex-wrap:wrap" id="presets">
+            <button class="btn sm" data-preset="padrao">Padrão</button>
+            <button class="btn sm" data-preset="talk">Minimalista (Talk)</button>
+            <button class="btn sm" data-preset="arredondado">Arredondado (CoolCat)</button>
+          </div>
         </div>
-        <div>
+        <p class="muted" style="margin:0">Um modelo só preenche os campos abaixo. Ajuste o que quiser e clique em Salvar.</p>
+
+        <h4 class="sec">Textos</h4>
+        <div class="grid2">
+          <div>
+            <label for="sHeading">Título do bloco</label>
+            <input type="text" id="sHeading" maxlength="60" list="headingOpts" placeholder="Compre junto">
+            <datalist id="headingOpts"><option value="Compre junto"><option value="Compre o conjunto"><option value="Complete o look"><option value="Leve junto"></datalist>
+          </div>
+          <div>
+            <label for="sButton">Texto do botão</label>
+            <input type="text" id="sButton" maxlength="60" list="buttonOpts" placeholder="Comprar junto">
+            <datalist id="buttonOpts"><option value="Comprar junto"><option value="Comprar o conjunto"><option value="Comprar o kit"><option value="Adicionar tudo ao carrinho"></datalist>
+          </div>
+          <div>
+            <label for="sTotal">Texto do total</label>
+            <input type="text" id="sTotal" maxlength="40" placeholder="Total do kit">
+          </div>
+          <div>
+            <label for="sMin">Desconto vale a partir de</label>
+            <select id="sMin"><option value="2">2 peças marcadas</option><option value="3">3 peças marcadas</option><option value="4">4 peças marcadas</option><option value="5">5 peças marcadas</option></select>
+          </div>
+        </div>
+
+        <h4 class="sec">Cores</h4>
+        <div class="colors">
+          <label class="clr"><input type="color" id="sColor"> Botão e destaques</label>
+          <label class="clr"><input type="color" id="sText"> Texto do botão</label>
+          <label class="clr"><input type="color" id="sBg"> Fundo do bloco</label>
+          <label class="clr"><input type="color" id="sBorder"> Borda</label>
+        </div>
+
+        <h4 class="sec">Formato</h4>
+        <div class="grid2">
+          <div>
+            <label for="sRadius">Cantos arredondados: <span id="sRadiusV"></span></label>
+            <input type="range" id="sRadius" min="0" max="40" step="2">
+          </div>
+          <div>
+            <label for="sImg">Tamanho das fotos</label>
+            <select id="sImg"><option value="56">Pequena</option><option value="72">Média</option><option value="88">Grande</option></select>
+          </div>
+          <div>
+            <label for="sStyle">Escolha de tamanho/cor</label>
+            <select id="sStyle"><option value="buttons">Botões (como no tema)</option><option value="select">Lista (menu suspenso)</option></select>
+          </div>
+          <div>
+            <label for="sFont">Fonte do título</label>
+            <select id="sFont"><option value="theme">Igual aos títulos da loja</option><option value="inherit">Igual ao texto da loja</option></select>
+          </div>
+        </div>
+
+        <h4 class="sec">Comportamento</h4>
+        <label class="check"><input type="checkbox" id="sUpper"> Texto do botão em MAIÚSCULAS</label>
+        <label class="check"><input type="checkbox" id="sSave"> Mostrar “Você economiza R$ …”</label>
+        <label class="check"><input type="checkbox" id="sMobile"> Mostrar também no celular</label>
+        <div style="max-width:320px">
           <label for="sAfter">Depois de adicionar</label>
-          <select id="sAfter">
-            <option value="cart">Ir para o carrinho</option>
-            <option value="reload">Continuar na página</option>
-          </select>
+          <select id="sAfter"><option value="cart">Ir para o carrinho</option><option value="reload">Continuar na página</option></select>
         </div>
-        <div>
-          <label for="sStyle">Escolha de tamanho/cor</label>
-          <select id="sStyle">
-            <option value="buttons">Botões (como no tema)</option>
-            <option value="select">Lista (menu suspenso)</option>
-          </select>
-        </div>
-        <div>
-          <label for="sRadius">Cantos arredondados: <span id="sRadiusV"></span></label>
-          <input type="range" id="sRadius" min="0" max="40" step="2">
-        </div>
-        <div>
-          <label>Cor do botão</label>
-          <input type="color" id="sColor">
-        </div>
-        <div>
-          <label>Cor do texto do botão</label>
-          <input type="color" id="sText">
+
+        <div class="row" style="margin:20px 0 0">
+          <button class="btn sm" id="refreshCache" title="Use depois de mudar preço, estoque ou fotos">Atualizar dados dos produtos</button>
+          <button class="btn primary" id="saveSettings">Salvar</button>
         </div>
       </div>
-      <label class="check"><input type="checkbox" id="sMobile"> Mostrar também no celular</label>
-      <label>Prévia</label>
-      <div class="pv" id="pv">
-        <h4>Compre o conjunto</h4>
-        <div class="muted">Bermuda Premium · Tamanho</div>
-        <div id="pvVar"></div>
-        <span class="pv-btn" id="pvBtn"></span>
-      </div>
-      <p class="muted">A fonte do bloco é sempre a mesma do tema da loja.</p>
-      <div class="row" style="margin:20px 0 0">
-        <button class="btn sm" id="refreshCache" title="Use depois de mudar preço, estoque ou fotos">Atualizar dados dos produtos</button>
-        <button class="btn primary" id="saveSettings">Salvar</button>
+
+      <div class="pv-col">
+        <div class="muted" style="margin-bottom:6px">Prévia</div>
+        <div class="pvw" id="pvw">
+          <div class="pvw-head"><b id="pvHead"></b><small>2 kits com esta peça</small></div>
+          <div class="pvw-tabs"><span class="pvw-tab on"><i>−10%</i>Look completo<small>3 peças</small></span><span class="pvw-tab">Kit 2 peças<small>2 peças</small></span></div>
+          <div class="pvw-card">
+            <div class="pvw-item"><span class="pvw-img"></span><div><div>Camiseta Premium <span class="pvw-here">esta peça</span></div><b class="pvw-price">R$ 170,91</b><div id="pvVar"></div></div></div>
+            <div class="pvw-item"><span class="pvw-img"></span><div><div>Bermuda Premium</div><b class="pvw-price">R$ 107,91</b></div></div>
+            <div class="pvw-total"><span id="pvTotal"></span><b>R$ 278,82</b></div>
+            <div class="pvw-save" id="pvSave">Você economiza R$ 30,98</div>
+            <span class="pvw-btn" id="pvBtn"></span>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:8px">A fonte da loja é usada automaticamente. Na prévia, aparece a fonte do painel.</p>
       </div>
     </div>
   </section>
@@ -633,22 +700,67 @@ async function loadMetrics() {
 $('#mDays').onchange = loadMetrics;
 
 // ---------- Aparência ----------
-function updatePreview() {
-  const r = $('#sRadius').value + 'px';
-  $('#sRadiusV').textContent = $('#sRadius').value + 'px';
-  $('#pv').style.borderRadius = r;
-  const btn = $('#pvBtn');
-  btn.textContent = $('#sButton').value || 'Comprar o conjunto';
-  btn.style.background = $('#sColor').value; btn.style.color = $('#sText').value; btn.style.borderRadius = r;
-  $('#pvVar').innerHTML = $('#sStyle').value === 'buttons'
-    ? '<div class="pv-chips">' + ['38', '40', '42', '44'].map((s, i) => `<span class="pv-chip ${i === 1 ? 'sel' : ''} ${i === 3 ? 'out' : ''}" style="border-radius:${r}">${s}</span>`).join('') + '</div>'
-    : `<select style="max-width:220px;margin:6px 0 12px;border-radius:${r}"><option>Selecione tamanho</option></select>`;
+const PRESETS = {
+  padrao: { heading_text:'Compre junto', button_text:'Comprar junto', total_label:'Total do kit', primary_color:'#111111', text_color:'#ffffff',
+    bg_color:'#ffffff', border_color:'#e5e5e5', radius:8, image_size:72, heading_font:'theme', button_uppercase:false, show_savings:true },
+  // Talk: cantos retos, preto e branco, fonte dos títulos da loja, sem caixa alta
+  talk: { heading_text:'Compre junto', button_text:'Comprar junto', total_label:'Total', primary_color:'#000000', text_color:'#ffffff',
+    bg_color:'#ffffff', border_color:'#000000', radius:0, image_size:72, heading_font:'theme', button_uppercase:false, show_savings:true },
+  arredondado: { heading_text:'Compre o conjunto', button_text:'Comprar o look completo', total_label:'Total do conjunto', primary_color:'#000000', text_color:'#ffffff',
+    bg_color:'#ffffff', border_color:'#e0e0e0', radius:40, image_size:72, heading_font:'theme', button_uppercase:true, show_savings:true },
+};
+function fillSettings(s) {
+  $('#sHeading').value = s.heading_text || ''; $('#sButton').value = s.button_text || ''; $('#sTotal').value = s.total_label || '';
+  $('#sColor').value = s.primary_color; $('#sText').value = s.text_color; $('#sBg').value = s.bg_color; $('#sBorder').value = s.border_color;
+  $('#sRadius').value = s.radius; $('#sImg').value = String(s.image_size); $('#sFont').value = s.heading_font;
+  $('#sUpper').checked = !!s.button_uppercase; $('#sSave').checked = s.show_savings !== false;
+  if (s.min_items != null) $('#sMin').value = String(s.min_items);
+  if (s.variant_style) $('#sStyle').value = s.variant_style;
+  if (s.after_add) $('#sAfter').value = s.after_add;
+  if (s.show_on_mobile != null) $('#sMobile').checked = s.show_on_mobile;
+  updatePreview();
 }
-['#sButton', '#sColor', '#sText', '#sStyle', '#sRadius'].forEach(s => $(s).oninput = updatePreview);
+function readSettings() {
+  return { heading_text:$('#sHeading').value, button_text:$('#sButton').value, total_label:$('#sTotal').value,
+    primary_color:$('#sColor').value, text_color:$('#sText').value, bg_color:$('#sBg').value, border_color:$('#sBorder').value,
+    radius:Number($('#sRadius').value), image_size:Number($('#sImg').value), heading_font:$('#sFont').value,
+    button_uppercase:$('#sUpper').checked, show_savings:$('#sSave').checked, min_items:Number($('#sMin').value),
+    variant_style:$('#sStyle').value, after_add:$('#sAfter').value, show_on_mobile:$('#sMobile').checked };
+}
+function updatePreview() {
+  const s = readSettings(), r = s.radius + 'px', P = s.primary_color;
+  $('#sRadiusV').textContent = r;
+  $('#pvHead').textContent = s.heading_text || 'Compre junto';
+  $('#pvTotal').textContent = s.total_label || 'Total do kit';
+  $('#pvSave').textContent = s.show_savings ? 'Você economiza R$ 30,98' : '';
+  const btn = $('#pvBtn');
+  btn.textContent = s.button_text || 'Comprar junto';
+  Object.assign(btn.style, { background:P, color:s.text_color, borderRadius:r, textTransform:s.button_uppercase ? 'uppercase' : 'none', letterSpacing:s.button_uppercase ? '.08em' : 'normal' });
+  document.querySelectorAll('.pvw-card').forEach(c => Object.assign(c.style, { background:s.bg_color, borderColor:s.border_color, borderRadius:r }));
+  document.querySelectorAll('.pvw-tab').forEach((t, i) => Object.assign(t.style, { background:s.bg_color, borderColor:i === 0 ? P : s.border_color, boxShadow:i === 0 ? `inset 0 0 0 1px ${P}` : 'none', borderRadius:r }));
+  document.querySelectorAll('.pvw-tab i').forEach(t => Object.assign(t.style, { background:P, color:s.text_color }));
+  document.querySelectorAll('.pvw-img').forEach(t => Object.assign(t.style, { width:s.image_size * .75 + 'px', height:s.image_size * .75 + 'px', borderRadius:Math.min(s.radius, 12) + 'px' }));
+  $('#pvVar').innerHTML = s.variant_style === 'buttons'
+    ? '<div class="pv-chips" style="margin:6px 0 0">' + ['P', 'M', 'G', 'GG'].map((x, i) => `<span class="pv-chip ${i === 2 ? 'sel' : ''} ${i === 1 ? 'out' : ''}" style="border-radius:${r};${i === 2 ? `border-color:${P};box-shadow:inset 0 0 0 1px ${P}` : ''}">${x}</span>`).join('') + '</div>'
+    : `<select style="max-width:200px;margin:6px 0 0;border-radius:${r}"><option>Selecione tamanho</option></select>`;
+}
+document.querySelector('#tab-settings').addEventListener('input', updatePreview);
+document.querySelector('#tab-settings').addEventListener('change', updatePreview);
+$('#presets').onclick = e => {
+  const b = e.target.closest('[data-preset]'); if (!b) return;
+  fillSettings({ ...readSettings(), ...PRESETS[b.dataset.preset] });
+  toast('Modelo aplicado na prévia. Clique em Salvar para levar para a loja.', 3500);
+};
 $('#saveSettings').onclick = async () => {
-  await api('PUT', '/settings', { button_text:$('#sButton').value, primary_color:$('#sColor').value, text_color:$('#sText').value,
-    after_add:$('#sAfter').value, show_on_mobile:$('#sMobile').checked, variant_style:$('#sStyle').value, radius:Number($('#sRadius').value) });
-  toast('Aparência salva — aparece na loja em até 1 minuto');
+  const want = readSettings();
+  $('#saveSettings').disabled = true;
+  try {
+    const saved = await api('PUT', '/settings', want);
+    fillSettings(saved);
+    const ok = ['button_text', 'heading_text', 'primary_color', 'radius'].every(k => !want[k] || String(saved[k]) === String(want[k]));
+    toast(ok ? 'Aparência salva. Aparece na loja em até 1 minuto (atualize a página do produto).' : 'Salvo, mas algum campo voltou ao valor anterior. Confira os textos.', 5000);
+  } catch (err) { toast('Não foi possível salvar: ' + err.message, 6000); }
+  finally { $('#saveSettings').disabled = false; }
 };
 $('#refreshCache').onclick = async () => { await api('POST', '/refresh-cache'); toast('Dados dos produtos atualizados'); loadSets(); };
 
@@ -658,10 +770,13 @@ $('#refreshCache').onclick = async () => { await api('POST', '/refresh-cache'); 
   ME = await api('GET', '/me');
   $('#storeLabel').textContent = ME.store_name ? `${ME.store_name} · #${ME.store_id}` : 'Loja #' + ME.store_id;
   $('#switchStore').hidden = !ME.agency;
-  const s = ME.settings;
-  $('#sButton').value = s.button_text; $('#sColor').value = s.primary_color; $('#sText').value = s.text_color;
-  $('#sAfter').value = s.after_add; $('#sMobile').checked = s.show_on_mobile;
-  $('#sStyle').value = s.variant_style; $('#sRadius').value = s.radius; updatePreview();
+  fillSettings(ME.settings);
+  if (ME.storage_persistent === false) {
+    const w = document.createElement('div');
+    w.className = 'note'; w.style.margin = '0 0 16px';
+    w.innerHTML = '<b>Atenção:</b> o servidor está sem volume de dados no Railway. Conjuntos e configurações se apagam a cada atualização. Crie um <b>Volume</b> montado em <code>/data</code> no serviço.';
+    document.querySelector('main').prepend(w);
+  }
   loadSets();
 })();
 </script>
