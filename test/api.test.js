@@ -70,7 +70,8 @@ test('API pública para a vitrine', async () => {
   assert.equal(data.sets.length, 1);
   assert.equal(data.sets[0].title, 'Complete o look');
   assert.deepEqual(data.sets[0].products.map(p => p.id), [101, 102, 103], 'produto oculto é removido');
-  assert.equal(data.settings.button_text, 'Comprar o conjunto');
+  assert.equal(data.settings.button_text, 'Comprar junto');
+  assert.equal(data.settings.heading_text, 'Compre junto');
   const none = await (await fetch(base + '/api/public/sets?store=123&product=999')).json();
   assert.deepEqual(none.sets, []);
   const noStore = await (await fetch(base + '/api/public/sets?store=1&product=101')).json();
@@ -236,4 +237,21 @@ test('conjuntos por categoria', async () => {
   // cria com desconto por categoria
   const r = await (await req('/api/admin/sets', { method: 'POST', body: JSON.stringify({ name: 'Cat', product_ids: [106, 105], discount_percent: 15, combine_discounts: false }) })).json();
   assert.equal(r.discount_percent, 15); assert.ok(r.coupon_code);
+});
+
+test('textos e layout editáveis chegam na vitrine', async () => {
+  const s = await (await req('/api/admin/settings', { method: 'PUT', body: JSON.stringify({
+    heading_text: 'Compre o conjunto', button_text: 'Levar os dois', total_label: 'Total', bg_color: '#fafafa', border_color: '#000000',
+    heading_font: 'inherit', button_uppercase: true, image_size: 88, show_savings: false, min_items: 3, radius: 0 }) })).json();
+  assert.equal(s.button_text, 'Levar os dois'); assert.equal(s.min_items, 3); assert.equal(s.radius, 0);
+  const pub = await (await fetch(base + '/api/public/sets?store=123&product=105')).json();
+  for (const [k, v] of Object.entries({ heading_text: 'Compre o conjunto', button_text: 'Levar os dois', total_label: 'Total', bg_color: '#fafafa',
+    border_color: '#000000', heading_font: 'inherit', button_uppercase: true, image_size: 88, show_savings: false, min_items: 3, radius: 0 }))
+    assert.equal(pub.settings[k], v, k);
+  // salvar só o botão não apaga o resto
+  const s2 = await (await req('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ button_text: '  ' }) })).json();
+  assert.equal(s2.button_text, 'Levar os dois', 'texto vazio mantém o anterior');
+  assert.equal(s2.image_size, 88);
+  const h = await (await fetch(base + '/health')).json();
+  assert.equal(h.ok, true);
 });
